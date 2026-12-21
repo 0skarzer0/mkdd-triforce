@@ -169,7 +169,7 @@ static int di(u32 op, u32 w1, u32 w2, void *buf, u32 len, int dir)
 /* ---------------- reinicio por el buzon de la NetDIMM ---------------- */
 static u8 bzb[32] __attribute__((aligned(32)));
 static int bz_st, bz_cnt, bz_try;
-static u32 bz_base, bz_param;
+static u32 bz_base, bz_param, bz_hdr, bz_pk, bz_last;
 
 static void hot_reset(void)
 {
@@ -184,10 +184,30 @@ static void hot_reset(void)
 
 static void netdimm(int force)
 {
-    if (bz_st < 0 || (!force && ++bz_cnt < 30)) return;
+    if (!force && ++bz_cnt < 30) return;
+    if (!di_claim()) return;                    /* lector ocupado: otra vez en el cuadro siguiente */
     bz_cnt = 0;
-    if (!di_claim()) return;
     int r = 1;
+    /* Respaldo, como el MAME: la cabecera de la imagen (32 bytes en 0) cambia o deja de leerse cuando la Pi esta
+     * mandando otro juego. Dos cambios o tres errores seguidos: reiniciar. */
+    {
+        static u8 hb[32] __attribute__((aligned(32)));
+        static u8 h0[32];
+        static int have, errrow, chrow;
+        for (int i = 0; i < 32; i++) hb[i] = 0;
+        int h = di(0xA8, 0, 32, hb, 32, 0);
+        if (h <= 0) errrow++;
+        else {
+            errrow = 0;
+            int diff = 0;
+            for (int i = 0; i < 32; i++) { if (!have) h0[i] = hb[i]; else if (h0[i] != hb[i]) diff = 1; }
+            have = 1;
+            chrow = diff ? chrow + 1 : 0;
+        }
+        bz_hdr = errrow | chrow << 8;
+        if (errrow >= 3 || chrow >= 2) hot_reset();
+    }
+    if (bz_st < 0) { di_release(); return; }
     if (bz_st == 0) {
         for (int i = 0; i < 32; i++) bzb[i] = 0;
         if ((r = di(0xA8, 0x80000000u >> 2, 32, bzb, 32, 0)) > 0) {
@@ -219,8 +239,11 @@ static void netdimm(int force)
             di((bz_param << 8) | 0xAB, 0, 4, 0, 0, 2);
             di(0xAA, (bz_base + 0x20) >> 2, 32, bzb, 32, 1);
             di((bz_param << 8) | 0xAB, 0, 4, 0, 0, 2);
-            /* solo el paquete 7 (modo host, lo manda la Pi antes de enviar un juego) reinicia */
-            if (h2 == 7 && !(h3 & 0x7F)) hot_reset();
+            /* Cualquier peticion reinicia salvo 0x17 (la hora, timehack.py cada 5 min). El filtro de Mario Kart GP
+             * ("solo el paquete 7 del grupo 0") no reacciona al envio de la Pi: comprobado en la placa con el MAME
+             * (20-dic) y con este juego (21-dic). */
+            bz_pk++; bz_last = h0 | h1 << 8 | h2 << 16 | (u32)h3 << 24;
+            if (h2 != 0x17 && (h3 & 0x7F) != 0x17) hot_reset();
         }
     }
     if (r < 0) bz_st = -1;                      /* el lector no contesta: no volver a intentarlo */
@@ -521,7 +544,8 @@ void tf_diag(void)
     hexw(0, 0, sr); hexw(1, 0, cr); hexw(2, 0, imm); hexw(3, 0, cvr);
     hexw(4, 0, *(volatile u32 *)0x800024F4); hexw(5, 0, bz_st); hexw(6, 0, bz_base);
     hexw(7, 0, gen);
-    hexw(0, 1, err_code); hexw(1, 1, err_lr);
+    hexw(0, 1, err_code); hexw(1, 1, err_lr); hexw(2, 1, bz_hdr); hexw(3, 1, bz_pk); hexw(4, 1, bz_last);
+    hexw(5, 1, bz_try);
     u32 idx = *(volatile u32 *)0x800024F0 & 0xE0;
     for (int r = 0; r < 8; r++) {
         volatile u32 *e = (volatile u32 *)(0x80002500 + ((idx + 32 * r) & 0xE0));
@@ -572,6 +596,9 @@ void tf_pad(PADStatus *st)
     int wheel = ((int)an[0] - 0x83C0) / 280;          /* +-117 */
     if (wheel > -4 && wheel < 4) wheel = 0;
     int gas = an[1] >> 8, brake = an[2] >> 8;          /* 0..255 */
+    /* diagnostico: START + acelerador + freno 3 s (el boton de TEST no le llega al juego en la Triforce) */
+    static int combo;
+    if ((sw0 & 0x80) && gas > 0x40 && brake > 0x40) { if (++combo > 180) tf_diag(); } else combo = 0;
     if (gas > 0x40) b |= PAD_A;
     if (brake > 0x40) b |= PAD_B;
     p->button = b;
