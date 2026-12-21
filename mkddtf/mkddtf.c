@@ -169,7 +169,7 @@ static int di(u32 op, u32 w1, u32 w2, void *buf, u32 len, int dir)
 /* ---------------- reinicio por el buzon de la NetDIMM ---------------- */
 static u8 bzb[32] __attribute__((aligned(32)));
 static int bz_st, bz_cnt, bz_try;
-static u32 bz_base, bz_param, bz_hdr, bz_pk, bz_last;
+static u32 bz_base, bz_param, bz_pk, bz_last;
 
 static void hot_reset(void)
 {
@@ -184,30 +184,13 @@ static void hot_reset(void)
 
 static void netdimm(int force)
 {
-    if (!force && ++bz_cnt < 30) return;
-    if (!di_claim()) return;                    /* lector ocupado: otra vez en el cuadro siguiente */
+    /* Como en la version que arranca en la placa: cada 30 llamadas, y solo si el lector esta libre en ese momento.
+     * (Una version con reintento en cada cuadro y lectura de la cabecera de la imagen en cada sondeo dejaba al juego
+     * sin respuesta del lector al arrancar, en la 4.a lectura: probado en la placa el 22-dic.) */
+    if (bz_st < 0 || (!force && ++bz_cnt < 30)) return;
     bz_cnt = 0;
+    if (!di_claim()) return;
     int r = 1;
-    /* Respaldo, como el MAME: la cabecera de la imagen (32 bytes en 0) cambia o deja de leerse cuando la Pi esta
-     * mandando otro juego. Dos cambios o tres errores seguidos: reiniciar. */
-    {
-        static u8 hb[32] __attribute__((aligned(32)));
-        static u8 h0[32];
-        static int have, errrow, chrow;
-        for (int i = 0; i < 32; i++) hb[i] = 0;
-        int h = di(0xA8, 0, 32, hb, 32, 0);
-        if (h <= 0) errrow++;
-        else {
-            errrow = 0;
-            int diff = 0;
-            for (int i = 0; i < 32; i++) { if (!have) h0[i] = hb[i]; else if (h0[i] != hb[i]) diff = 1; }
-            have = 1;
-            chrow = diff ? chrow + 1 : 0;
-        }
-        bz_hdr = errrow | chrow << 8;
-        if (errrow >= 3 || chrow >= 2) hot_reset();
-    }
-    if (bz_st < 0) { di_release(); return; }
     if (bz_st == 0) {
         for (int i = 0; i < 32; i++) bzb[i] = 0;
         if ((r = di(0xA8, 0x80000000u >> 2, 32, bzb, 32, 0)) > 0) {
@@ -544,7 +527,7 @@ void tf_diag(void)
     hexw(0, 0, sr); hexw(1, 0, cr); hexw(2, 0, imm); hexw(3, 0, cvr);
     hexw(4, 0, *(volatile u32 *)0x800024F4); hexw(5, 0, bz_st); hexw(6, 0, bz_base);
     hexw(7, 0, gen);
-    hexw(0, 1, err_code); hexw(1, 1, err_lr); hexw(2, 1, bz_hdr); hexw(3, 1, bz_pk); hexw(4, 1, bz_last);
+    hexw(0, 1, err_code); hexw(1, 1, err_lr); hexw(3, 1, bz_pk); hexw(4, 1, bz_last);
     hexw(5, 1, bz_try);
     u32 idx = *(volatile u32 *)0x800024F0 & 0xE0;
     for (int r = 0; r < 8; r++) {

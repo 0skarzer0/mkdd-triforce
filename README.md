@@ -82,14 +82,14 @@ El ID de `boot.id` es SBEY, como el resto de imágenes propias que arrancan en l
   juego de GameCube con el SDK de Nintendo.**
 - **Reinicio al recibir otro juego**: el filtro de Mario Kart GP ("solo el paquete 7 del grupo 0") no reacciona
   al envío de la Pi: en la placa Mario Kart DD seguía en marcha después de mandar otro juego. Como en el MAME, ahora
-  reinicia con cualquier petición del buzón salvo la de la hora (0x17). Como respaldo, vigila la cabecera de la imagen
-  en la DIMM: si cambia dos veces o falla tres lecturas seguidas, reinicia. Si el lector está ocupado (la música sale
-  de él), lo intenta en el cuadro siguiente.
+  reinicia con cualquier petición del buzón salvo la de la hora (0x17). Una versión que además vigilaba la cabecera de
+  la imagen en cada sondeo y reintentaba en cada cuadro si el lector estaba ocupado dejó al juego sin respuesta del
+  lector al arrancar (4.ª lectura, tiempo agotado), dos veces seguidas en la placa: retirada.
 - **El botón de TEST no le llega al juego** (en la Triforce va a la placa base, no al JVS): el diagnóstico sale con
   START + acelerador + freno mantenidos 3 s.
 - **Diagnóstico en la placa**: `__DVDStoreErrorCode` y `__DVDPrintFatalMessage` saltan a la pantalla de diagnóstico.
   La fila 0 muestra los registros del lector, el número de comandos y el buzón; la fila 1, el código de error y quién
-  lo guarda, la vigilancia de la cabecera (errores | cambios<<8), las peticiones del buzón y la última; desde la 2, los últimos comandos del lector (CMDBUF0-2, estado, IMM, control, tapa, número).
+  lo guarda, las peticiones del buzón y la última; desde la 2, los últimos comandos del lector (CMDBUF0-2, estado, IMM, control, tapa, número).
 - **JUTGamePad solo lee un puerto si `SIProbe` dice que hay un mando de GameCube** (o un WaveBird). En la Triforce el
   puerto 1 es la placa base JVS, así que lo que se escribe en el `PADStatus` desde PADRead se ignora: el juego no
   respondía a nada (la pantalla de 60 Hz contaba sola y el título volvía a la demo). Se cambia la llamada a `SIProbe`
