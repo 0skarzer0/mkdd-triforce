@@ -1,0 +1,7 @@
+__pycache__/
+*.bin
+*.elf
+*.sym
+*.iso
+*.raw
+*.gz
