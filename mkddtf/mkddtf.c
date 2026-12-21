@@ -383,7 +383,7 @@ s32 tf_CARDMountAsync(s32 chan, void *workArea, CARDCallback detachCallback, CAR
         mounted_once = 1;
         base_sum = card_sum();
         dimm_load(workArea);
-        dirty = (1u << NBLK) - 1;               /* la copia de la DIMM, siempre entera */
+        dirty = NBLK >= 32 ? 0xFFFFFFFFu : (1u << NBLK) - 1;             /* la copia de la DIMM, siempre entera */
     }
     /* la tarjeta lleva la codificacion de la consola en la que se formateo: la de esta */
     u8 *id = tf_card;
