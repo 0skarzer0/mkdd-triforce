@@ -522,7 +522,7 @@ void tf_diag(void)
 
 /* ---------------- mando 1 ----------------
  * volante = stick; acelerador = A; freno = B; palanca arriba = X (objeto) + stick arriba (lanzar hacia delante,
- * menus); palanca abajo = R (derrape) + stick abajo; START = START; START + palanca = Z (cambiar de piloto). */
+ * menus); palanca abajo = R (derrape) + stick abajo; START = START (al soltarlo); START + palanca = Z (cambiar de piloto). */
 void tf_pad(PADStatus *st)
 {
     netdimm(0);
@@ -538,10 +538,15 @@ void tf_pad(PADStatus *st)
     int sy = 0;
     /* JVS jugador 1: byte0 = start service arriba abajo izq der b1 b2 */
     int up = sw0 & 0x20, down = sw0 & 0x10;
+    /* START se manda al soltarlo, y solo si no se ha usado con la palanca: si se mandara al pulsarlo, START + palanca
+     * (Z) pausaria la carrera antes de llegar a la palanca */
+    static int st_held, st_used, st_pulse;
     if (sw0 & 0x80) {
-        if (up || down) b |= PAD_Z;
-        else b |= PAD_START;
+        st_held = 1;
+        if (up || down) { b |= PAD_Z; st_used = 1; }
     } else {
+        if (st_held && !st_used) st_pulse = 8;
+        st_held = st_used = 0;
         if (up) { b |= PAD_X; sy = 100; }
         if (down) { b |= PAD_R; sy = -100; }
     }
@@ -549,7 +554,10 @@ void tf_pad(PADStatus *st)
     if (sw0 & 0x04) b |= PAD_RIGHT;
     if (sw0 & 0x02) b |= PAD_A;
     if (sw0 & 0x01) b |= PAD_B;
-    int wheel = ((int)an[0] - 0x8000) / 280;          /* +-117 */
+    if (st_pulse) { st_pulse--; b |= PAD_START; }
+    /* volante: centro medido en este mueble (el mismo que usa el parche de Mario Kart GP) y una zona muerta pequena */
+    int wheel = ((int)an[0] - 0x83C0) / 280;          /* +-117 */
+    if (wheel > -4 && wheel < 4) wheel = 0;
     int gas = an[1] >> 8, brake = an[2] >> 8;          /* 0..255 */
     if (gas > 0x40) b |= PAD_A;
     if (brake > 0x40) b |= PAD_B;

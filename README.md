@@ -10,7 +10,7 @@ No incluye el juego, ni SegaBoot, ni partidas, ni ninguna imagen: cada cual pone
 ## Estado
 | Dónde | Resultado |
 |---|---|
-| Dolphin (modo Triforce) | Arranca, pregunta 60/50 Hz, intro, título, menús, selección de personaje (con la partida de la tarjeta: los 20 personajes) y carrera. La copia de la tarjeta en la DIMM se recupera al volver a arrancar (la generación sube de 1 a 2) |
+| Dolphin (modo Triforce) | Arranca, pregunta 60/50 Hz, intro, título, menús, selección de personaje (con la partida de la tarjeta: los 20 personajes) y carrera. La copia de la tarjeta en la DIMM se recupera al volver a arrancar (la generación sube de 1 a 2). Velocidad 1:1 (el cronómetro de carrera avanza 10 s cada 10 s) |
 | Placa real | Pendiente de probar (imagen subida a la Pi y en el menú de la WiPi, 2026-12-21) |
 | `tf_card.py` en la Pi | Escrito, sin instalar ni probar |
 
@@ -38,8 +38,12 @@ No incluye el juego, ni SegaBoot, ni partidas, ni ninguna imagen: cada cual pone
 | Freno | B (frenar, atrás) |
 | Palanca arriba | X (usar objeto) + stick arriba (lanzarlo hacia delante, subir en menús) |
 | Palanca abajo | R (derrapar) + stick abajo (bajar en menús) |
-| START | START |
-| START + palanca | Z (cambiar de piloto) |
+| START | START (se manda al soltarlo) |
+| START + palanca | Z (cambiar de piloto), sin pausar |
+
+El volante toma como centro 0x83C0, el medido en este mueble (el mismo que el parche de
+[mkgp-triforce](https://github.com/0skarzer0/mkgp-triforce)), con una zona muerta pequeña. Pendiente de ajustar en
+la placa: sensibilidad del volante, umbral de los pedales y si la palanca es cómoda para objetos y derrape.
 
 ### Tarjeta de memoria emulada
 Como las VMU de [dc2naomi](https://github.com/0skarzer0/dc2naomi): se sustituyen solo las cinco funciones de la
