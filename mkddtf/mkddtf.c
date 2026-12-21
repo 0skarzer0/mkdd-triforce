@@ -562,7 +562,7 @@ void tf_pad(PADStatus *st)
     p->aa = p->ab = 0;
     p->err = 0;
 #ifdef PRUEBA
-    static int t; ++t; if (t % 90 < 6) p->button |= (t / 90) % 3 == 1 ? PAD_START : PAD_A;   /* prueba en Dolphin: A, START, A... */
+    static int t; ++t; if (t % 90 < 6) p->button |= (t < 700 && (t / 90) % 3 == 1) ? PAD_START : PAD_A;   /* prueba en Dolphin: A, START, A... (START solo al principio: en carrera pausa) */
 #endif
 }
 
