@@ -10,8 +10,9 @@ No incluye el juego, ni SegaBoot, ni partidas, ni ninguna imagen: cada cual pone
 ## Estado
 | Dónde | Resultado |
 |---|---|
-| Dolphin (modo Triforce) | Arranca, pregunta 60/50 Hz, intro, título, menús, selección de personaje (con la partida de la tarjeta: los 20 personajes) y carrera. La copia de la tarjeta en la DIMM se recupera al volver a arrancar |
-| Placa real | Pendiente de probar |
+| Dolphin (modo Triforce) | Arranca, pregunta 60/50 Hz, intro, título, menús, selección de personaje (con la partida de la tarjeta: los 20 personajes) y carrera. La copia de la tarjeta en la DIMM se recupera al volver a arrancar (la generación sube de 1 a 2) |
+| Placa real | Pendiente de probar (imagen subida a la Pi y en el menú de la WiPi, 2026-12-21) |
+| `tf_card.py` en la Pi | Escrito, sin instalar ni probar |
 
 ## Qué hace
 `tf_mkdd.py JUEGO.iso SALIDA.bin [TARJETA.bin]`:
@@ -65,10 +66,45 @@ gzip -k tf-mariokartdd_SBEY.bin     # netdimm_send quiere la imagen en .bin.gz
 Necesita `TF_TOOLS` = la carpeta `tools` de [fzerogx-triforce](https://github.com/0skarzer0/fzerogx-triforce),
 `TRIFORCE_IKRG` = [cdmn1/triforce-ikrg](https://github.com/cdmn1/triforce-ikrg) (`package_triforce_netboot.py`) y
 `TF_REF` = una imagen Type 1 propia (de ahí salen el apploader y el `boot.id`). El módulo C se compila con devkitPPC
-(`mkddtf/build.sh`; `mkddtf/wsl_build.sh` lo hace en un chroot de WSL). Para probar en Dolphin sin mueble:
-`EXTRA=-DPRUEBA` pulsa A y START solo.
+(`mkddtf/build.sh`; `mkddtf/wsl_build.sh` lo hace en un chroot de WSL). Para probar en Dolphin, ver más abajo.
 
 El ID de `boot.id` es SBEY, como el resto de imágenes propias que arrancan en la placa.
+
+## Lo aprendido
+- **JUTGamePad solo lee un puerto si `SIProbe` dice que hay un mando de GameCube** (o un WaveBird). En la Triforce el
+  puerto 1 es la placa base JVS, así que lo que se escribe en el `PADStatus` desde PADRead se ignora: el juego no
+  respondía a nada (la pantalla de 60 Hz contaba sola y el título volvía a la demo). Se cambia la llamada a `SIProbe`
+  de `JUTGamePad::read` por una que contesta "mando de GameCube" en el puerto 1.
+- **`__CARDRead`/`__CARDWrite` avanzan el puntero del bloque de control**: la cadena de callbacks de la biblioteca
+  (ReadCallback/WriteCallback) sigue usando `card->buffer`, `card->addr` y `card->xferred`. Una sustitución que solo
+  copia los datos acaba escribiendo en la dirección 0; hay que dejarlos como los dejaría la transferencia por EXI.
+- **El ID del disco en 0x80000000**: SegaBoot deja ahí las claves de cifrado del lector. Se guardan en otro sitio y se
+  repone el ID (`GM4P01`…): sin él la biblioteca CARD busca partidas de otro juego y el módulo no sabe de qué juego es
+  la copia de la DIMM.
+- **Arena**: el módulo va donde empezaba la arena (`__ArenaLo` de OSInit, 0x803ee140); se sube la constante y se
+  anulan los caminos que la sacan del BootInfo o del depurador.
+- **La copia de la DIMM no pisa el lector**: se escribe un bloque por cuadro desde PADRead y solo si no hay un
+  comando DI en curso. La cabecera lleva una generación que sube en cada guardado (para que la Pi sepa si hay algo
+  nuevo) y la suma de la tarjeta de la imagen (si cambias la tarjeta de la imagen, la copia vieja no se usa).
+- **La NetDIMM deja leer y escribir la DIMM por la red mientras el juego corre** (paquetes 0x05/0x04 de la biblioteca
+  netdimm). En NAOMI las consultas "peek" las contesta el programa; aquí no hace falta: la Pi lee la memoria
+  directamente.
+- **`boot.id` con ID SBEY**: el mismo que las otras imágenes propias que ya arrancan en la placa. Con un ID que no
+  conoce, Dolphin avisa y usa mandos por defecto.
+- **Sin música de streaming**: Mario Kart DD lee su música (`.ast`) como ficheros normales; no usa DTK, que la media
+  board no tiene, ni hace falta alinear nada.
+
+## Probar en Dolphin
+Dolphin 2609 o posterior (modo Triforce), con **una carpeta de usuario propia** (`-u`) con SegaBoot en `Triforce/` y,
+para ver la ventana en segundo plano, `[Display] RenderToMain = True`. Dolphin llama a esta imagen `GEYJ6E`.
+1. Compilar el módulo con `EXTRA=-DPRUEBA` y construir la imagen: pulsa A cada 3 s y START solo en los primeros
+   segundos (en carrera, START pausa el juego y estropea cualquier medida).
+2. `herramientas/serie.ps1 -bin IMAGEN -nombre a -cada 10 -n 12 -dolphin RUTA\Dolphin.exe -usuario CARPETA` arranca,
+   saca 12 capturas y cierra **solo su** Dolphin. Sin `-keep` borra antes `tridimm_GEYJ6E.bin`: si no, la prueba
+   carga la tarjeta que guardó la anterior.
+3. `python herramientas/hoja.py "cap/a_*.png" hoja.png` junta las capturas en una hoja.
+4. Que llegue al menú no demuestra que cargue la partida: hay que ver algo desbloqueado (los 20 personajes en la
+   selección). `herramientas/dimm_tarjeta.py CARPETA/Triforce/tridimm_GEYJ6E.bin` dice si hay copia y su generación.
 
 ## Agradecimientos
 - [SwareJonge/mkdd](https://github.com/SwareJonge/mkdd): descompilación de Mario Kart: Double Dash!!; sus símbolos
