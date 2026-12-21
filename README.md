@@ -11,7 +11,7 @@ No incluye el juego, ni SegaBoot, ni partidas, ni ninguna imagen: cada cual pone
 | Dónde | Resultado |
 |---|---|
 | Dolphin (modo Triforce) | Arranca, pregunta 60/50 Hz, intro, título, menús, selección de personaje (con la partida de la tarjeta: los 20 personajes) y carrera. La copia de la tarjeta en la DIMM se recupera al volver a arrancar (la generación sube de 1 a 2). Velocidad 1:1 (el cronómetro de carrera avanza 10 s cada 10 s) |
-| Placa real | 1.ª prueba: "An error has occurred" nada más arrancar (la media board no contesta a Inquiry). Arreglado; segunda prueba pendiente |
+| Placa real | Arranca (2026-12-21, tras quitar la Inquiry: la 1.ª prueba daba "An error has occurred" nada más arrancar). Mandos y tarjeta, en prueba |
 | `tf_card.py` en la Pi | Escrito, sin instalar ni probar |
 
 ## Qué hace
