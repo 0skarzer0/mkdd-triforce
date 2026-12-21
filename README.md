@@ -11,7 +11,7 @@ No incluye el juego, ni SegaBoot, ni partidas, ni ninguna imagen: cada cual pone
 | Dónde | Resultado |
 |---|---|
 | Dolphin (modo Triforce) | Arranca, pregunta 60/50 Hz, intro, título, menús, selección de personaje (con la partida de la tarjeta: los 20 personajes) y carrera. La copia de la tarjeta en la DIMM se recupera al volver a arrancar (la generación sube de 1 a 2). Velocidad 1:1 (el cronómetro de carrera avanza 10 s cada 10 s) |
-| Placa real | Pendiente de probar (imagen subida a la Pi y en el menú de la WiPi, 2026-12-21) |
+| Placa real | 1.ª prueba: "An error has occurred" nada más arrancar (la media board no contesta a Inquiry). Arreglado; segunda prueba pendiente |
 | `tf_card.py` en la Pi | Escrito, sin instalar ni probar |
 
 ## Qué hace
@@ -75,6 +75,14 @@ Necesita `TF_TOOLS` = la carpeta `tools` de [fzerogx-triforce](https://github.co
 El ID de `boot.id` es SBEY, como el resto de imágenes propias que arrancan en la placa.
 
 ## Lo aprendido
+- **La media board real no contesta al comando Inquiry (0x12)** y Dolphin sí. Es el primer comando del SDK, lo manda
+  OSInit con `DVDInquiryAsync`. En la placa, el juego se quedaba esperando y salía "An error has occurred" (tiempo
+  agotado, código 0x01234568). Ahora OSInit no la manda y apunta en 0x800030E6 lo que daría un lector de serie
+  (0x8002). La rutina de cifrado, además, cambia cualquier 0x12 por una lectura de 32 bytes. **Afecta a cualquier
+  juego de GameCube con el SDK de Nintendo.**
+- **Diagnóstico en la placa**: `__DVDStoreErrorCode` y `__DVDPrintFatalMessage` saltan a la pantalla de diagnóstico.
+  La fila 0 muestra los registros del lector, el número de comandos y el buzón; la fila 1, el código de error y quién
+  lo guarda; desde la 2, los últimos comandos del lector (CMDBUF0-2, estado, IMM, control, tapa, número).
 - **JUTGamePad solo lee un puerto si `SIProbe` dice que hay un mando de GameCube** (o un WaveBird). En la Triforce el
   puerto 1 es la placa base JVS, así que lo que se escribe en el `PADStatus` desde PADRead se ignora: el juego no
   respondía a nada (la pantalla de 60 Hz contaba sola y el título volvía a la demo). Se cambia la llamada a `SIProbe`

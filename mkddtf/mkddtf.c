@@ -495,6 +495,18 @@ static void hexw(int col, int row, u32 v)
     }
 }
 
+static u32 err_code, err_lr;
+void tf_diag(void);
+
+/* La biblioteca DVD guarda el codigo de un error grave (__DVDStoreErrorCode) antes de sacar su pantalla "An error
+ * has occurred": en vez de eso, nuestra pantalla de diagnostico, con el codigo y quien lo guarda (fila 1). */
+void tf_dvderr(u32 code)
+{
+    err_code = code;
+    err_lr = (u32)__builtin_return_address(0);
+    tf_diag();
+}
+
 void tf_diag(void)
 {
     __asm__ volatile("mfmsr 3; rlwinm 3,3,0,17,15; mtmsr 3" ::: "r3");
@@ -509,6 +521,7 @@ void tf_diag(void)
     hexw(0, 0, sr); hexw(1, 0, cr); hexw(2, 0, imm); hexw(3, 0, cvr);
     hexw(4, 0, *(volatile u32 *)0x800024F4); hexw(5, 0, bz_st); hexw(6, 0, bz_base);
     hexw(7, 0, gen);
+    hexw(0, 1, err_code); hexw(1, 1, err_lr);
     u32 idx = *(volatile u32 *)0x800024F0 & 0xE0;
     for (int r = 0; r < 8; r++) {
         volatile u32 *e = (volatile u32 *)(0x80002500 + ((idx + 32 * r) & 0xE0));

@@ -80,11 +80,13 @@ def di_blob(sites_orig, diag, diskid):
           lwz(3, 8, 6), srwi(3, 3, 24), cmpwi(3, 0xE0), bne(8), 0]
     ib = len(c) - 1
     c[ib] = b(CAVE + 4 * ib, diag)                      # el juego pide el codigo de error: diagnostico
-    c += [cmpwi(3, 0xA8), beq(0), cmpwi(3, 0x12), beq(0),
+    # A8 (leer) se cifra tal cual. 12 (Inquiry, datos del lector) la media board real NO la contesta (el juego se
+    # queda esperando y sale el error 0x01234568, comprobado en la placa): se cambia por leer 32 bytes del principio
+    # de la imagen. Lo demas pasa a Execute 0xAB.
+    rel = lambda off: (18 << 26) | (off & 0x3FFFFFC)
+    c += [cmpwi(3, 0xA8), beq(4 * 14), cmpwi(3, 0x12), bne(4 * 7),
+          addi(3, 0, 0), stw(3, 0xC, 6), addi(3, 0, 0x20), stw(3, 0x10, 6), addi(3, 0, 0xA8), rel(4 * 6),
           addi(3, 0, 0), stw(3, 0xC, 6), addi(3, 0, 4), stw(3, 0x10, 6), addi(3, 0, 0x1AB)]
-    l1 = len(c)
-    c[l1 - 8] = beq(4 * 8)
-    c[l1 - 6] = beq(4 * 6)
     c += [oris(3, 3, 1), lwz(4, KEYS & 0xFFFF, 5), xor(3, 3, 4), stw(3, 8, 6),
           lwz(3, 0xC, 6), lwz(4, (KEYS + 4) & 0xFFFF, 5), xor(3, 3, 4), stw(3, 0xC, 6),
           lwz(3, 0x10, 6), lwz(4, (KEYS + 8) & 0xFFFF, 5), xor(3, 3, 4), stw(3, 0x10, 6), BLR]
@@ -219,6 +221,13 @@ def main():
     # 3. modulo C, tarjeta y arena
     add_section(HIGH, code)
     wr(PADSITE, b(PADSITE, sym["tf_entry"]), PADORIG)
+    # error grave del lector: nuestra pantalla de diagnostico en vez de la del juego (y por si acaso, su mensaje)
+    wr(0x800ae858, b(0x800ae858, sym["tf_dvderr"]), 0x7C0802A6)       # __DVDStoreErrorCode: mflr r0
+    wr(0x800ae9cc, b(0x800ae9cc, sym["tf_diag"]))                      # __DVDPrintFatalMessage
+    # OSInit: sin Inquiry al arrancar; apunta en 0x800030E6 lo que daria un lector de serie (0x8000 | 2)
+    wr(0x800e5ed4, NOP, 0x41820018)                                    # beq: siempre por el camino sin Inquiry
+    wr(0x800e5ed8, NOP, 0x3C600001)                                    # lis r3,1
+    wr(0x800e5edc, addi(0, 0, 0x8002), 0x38039000)                     # li r0,0x8002 (sth guarda 16 bits)
     wr(0x8001dd9c, bl(0x8001dd9c, sym["tf_SIProbe"]), bl(0x8001dd9c, 0x800eff6c))   # JUTGamePad::read
     for name, a in CARD.items():
         w = rd(a)
